@@ -390,25 +390,289 @@
 					</div>
 				}
 			} @else {
-				<!-- History / other tabs -->
-				<div class="mt-8 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--c-border)] bg-[var(--c-bg-primary)]/50 px-6 py-16 text-center">
-					<div class="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--c-bg-secondary)] shadow-sm">
-						<span class="material-symbols-outlined text-[32px] text-[var(--c-primary)]">military_tech</span>
-					</div>
-					<h3 class="mt-4 text-lg font-semibold text-[var(--c-text-strong)]">
-						{{ ts.t('history.title') }}
-					</h3>
-					<p class="mt-2 max-w-md text-sm text-[var(--c-text-muted)]">
-						{{ ts.t('history.desc') }}
-					</p>
-					<div class="mt-6 flex flex-wrap justify-center gap-2 text-xs text-[var(--c-text-muted)]">
-						<span class="rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-1">
-							{{ ts.t('history.badgeLog') }}
-						</span>
-						<span class="rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-1">
-							{{ ts.t('history.badgeTrophies') }}
-						</span>
-					</div>
+				<!-- Tab 2: Tournament History & Personal Bests -->
+				<div class="mt-6 space-y-6">
+					@if (historyLoading() && tournamentHistory().length === 0) {
+						<div class="flex flex-col items-center justify-center rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-primary)]/50 px-6 py-16 text-center">
+							<span class="material-symbols-outlined animate-spin text-[32px] text-[var(--c-primary)]">progress_activity</span>
+							<p class="mt-3 text-sm text-[var(--c-text-muted)]">{{ ts.t('history.loading') }}</p>
+						</div>
+					} @else if (tournamentHistory().length === 0) {
+						<!-- Empty State -->
+						<div class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--c-border)] bg-[var(--c-bg-primary)]/50 px-6 py-16 text-center">
+							<div class="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--c-bg-secondary)] shadow-sm">
+								<span class="material-symbols-outlined text-[32px] text-[var(--c-primary)]">military_tech</span>
+							</div>
+							<h3 class="mt-4 text-lg font-semibold text-[var(--c-text-strong)]">
+								{{ ts.t('history.emptyTitle') }}
+							</h3>
+							<p class="mt-2 max-w-md text-sm text-[var(--c-text-muted)]">
+								{{ ts.t('history.emptyDesc') }}
+							</p>
+							<a
+								routerLink="/tournaments"
+								class="theme-interactive mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--c-primary)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--c-primary-hover)] shadow-sm"
+							>
+								<span class="material-symbols-outlined text-[18px]">emoji_events</span>
+								<span>{{ ts.t('history.browseTournaments') }}</span>
+							</a>
+						</div>
+					} @else {
+						<!-- Summary Cards Row -->
+						<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+							<div class="rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-4 shadow-xs">
+								<div class="flex items-center gap-2 text-xs font-medium text-[var(--c-text-muted)]">
+									<span class="material-symbols-outlined text-[16px] text-[var(--c-primary)]">emoji_events</span>
+									<span>{{ ts.t('history.statTournaments') }}</span>
+								</div>
+								<p class="mt-2 text-2xl font-bold text-[var(--c-text-strong)]">{{ anglerSummary().totalTournaments }}</p>
+							</div>
+
+							<div class="rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-4 shadow-xs">
+								<div class="flex items-center gap-2 text-xs font-medium text-[var(--c-text-muted)]">
+									<span class="material-symbols-outlined text-[16px] text-amber-500">workspace_premium</span>
+									<span>{{ ts.t('history.statPodiums') }}</span>
+								</div>
+								<p class="mt-2 text-2xl font-bold text-[var(--c-text-strong)]">{{ anglerSummary().podiumFinishes }}</p>
+							</div>
+
+							<div class="rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-4 shadow-xs">
+								<div class="flex items-center gap-2 text-xs font-medium text-[var(--c-text-muted)]">
+									<span class="material-symbols-outlined text-[16px] text-emerald-500">phishing</span>
+									<span>{{ ts.t('history.statCatches') }}</span>
+								</div>
+								<p class="mt-2 text-2xl font-bold text-[var(--c-text-strong)]">{{ anglerSummary().totalApprovedCatches }}</p>
+							</div>
+
+							<div class="rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-4 shadow-xs">
+								<div class="flex items-center gap-2 text-xs font-medium text-[var(--c-text-muted)]">
+									<span class="material-symbols-outlined text-[16px] text-indigo-400">scale</span>
+									<span>{{ ts.t('history.statBestWeight') }}</span>
+								</div>
+								@if (anglerSummary().bestByWeight; as pbW) {
+									<p class="mt-2 text-xl font-bold text-[var(--c-text-strong)]">{{ pbW.value | number:'1.2-2' }} kg</p>
+									<p class="mt-0.5 truncate text-[11px] text-[var(--c-text-muted)]" [title]="pbW.species + ' · ' + pbW.tournamentTitle">
+										{{ pbW.species }} &middot; {{ pbW.tournamentTitle }}
+									</p>
+								} @else {
+									<p class="mt-2 text-xl font-bold text-[var(--c-text-muted)]">&mdash;</p>
+								}
+							</div>
+
+							<div class="col-span-2 sm:col-span-1 rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-4 shadow-xs">
+								<div class="flex items-center gap-2 text-xs font-medium text-[var(--c-text-muted)]">
+									<span class="material-symbols-outlined text-[16px] text-sky-400">straighten</span>
+									<span>{{ ts.t('history.statBestLength') }}</span>
+								</div>
+								@if (anglerSummary().bestByLength; as pbL) {
+									<p class="mt-2 text-xl font-bold text-[var(--c-text-strong)]">{{ pbL.value }} cm</p>
+									<p class="mt-0.5 truncate text-[11px] text-[var(--c-text-muted)]" [title]="pbL.species + ' · ' + pbL.tournamentTitle">
+										{{ pbL.species }} &middot; {{ pbL.tournamentTitle }}
+									</p>
+								} @else {
+									<p class="mt-2 text-xl font-bold text-[var(--c-text-muted)]">&mdash;</p>
+								}
+							</div>
+						</div>
+
+						<!-- Filter Pills -->
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<div class="inline-flex rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-1">
+								<button
+									type="button"
+									(click)="setHistoryFilter('all')"
+									class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+									[class]="historyFilter() === 'all' ? 'bg-[var(--c-primary)] text-white shadow-xs' : 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
+								>
+									{{ ts.t('history.filterAll') }}
+								</button>
+								<button
+									type="button"
+									(click)="setHistoryFilter('completed')"
+									class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+									[class]="historyFilter() === 'completed' ? 'bg-[var(--c-primary)] text-white shadow-xs' : 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
+								>
+									{{ ts.t('history.filterCompleted') }}
+								</button>
+								<button
+									type="button"
+									(click)="setHistoryFilter('active')"
+									class="rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer"
+									[class]="historyFilter() === 'active' ? 'bg-[var(--c-primary)] text-white shadow-xs' : 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
+								>
+									{{ ts.t('history.filterActive') }}
+								</button>
+							</div>
+							<span class="text-xs text-[var(--c-text-muted)]">
+								{{ filteredHistory().length }} {{ ts.t('history.tournamentsCount') }}
+							</span>
+						</div>
+
+						<!-- Chronological Tournament Cards -->
+						<div class="space-y-3">
+							@for (entry of filteredHistory(); track entry.tournamentId) {
+								<div class="rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] overflow-hidden transition-all shadow-xs">
+									<button
+										type="button"
+										(click)="toggleHistoryTournament(entry.tournamentId)"
+										class="w-full p-4 sm:p-5 text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:bg-[var(--c-bg-secondary)]/30 transition-colors cursor-pointer"
+									>
+										<div class="min-w-0 flex-1 space-y-1.5">
+											<div class="flex flex-wrap items-center gap-2">
+												<h4 class="text-sm sm:text-base font-bold text-[var(--c-text-strong)] truncate">
+													{{ entry.tournament.title }}
+												</h4>
+												<span
+													class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+													[class]="entry.statusCategory === 'completed'
+														? 'bg-slate-500/15 text-slate-400'
+														: 'bg-emerald-500/15 text-emerald-500'"
+												>
+													{{ entry.statusCategory === 'completed' ? ts.t('tourn.statusCompleted') : ts.t('tourn.statusActive') }}
+												</span>
+												<span class="inline-flex items-center rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--c-text-muted)]">
+													{{ entry.scoringMetric === 'weight' ? 'kg' : 'cm' }}
+												</span>
+											</div>
+											<div class="flex flex-wrap items-center gap-3 text-xs text-[var(--c-text-muted)]">
+												@if (entry.tournament.date) {
+													<span class="inline-flex items-center gap-1">
+														<span class="material-symbols-outlined text-[14px]">calendar_today</span>
+														<span>{{ entry.tournament.date }}</span>
+													</span>
+												}
+												@if (entry.tournament.waterBody) {
+													<span class="inline-flex items-center gap-1">
+														<span class="material-symbols-outlined text-[14px]">water</span>
+														<span>{{ entry.tournament.waterBody }}</span>
+													</span>
+												}
+											</div>
+										</div>
+
+										<div class="flex flex-wrap items-center gap-3 sm:gap-5 shrink-0">
+											<!-- Placement -->
+											<div class="text-left sm:text-right">
+												<span class="block text-[10px] uppercase tracking-wider text-[var(--c-text-muted)]">{{ ts.t('history.placement') }}</span>
+												@if (entry.rank !== null) {
+													<span
+														class="inline-flex items-center gap-1 text-sm font-bold"
+														[class]="entry.rank === 1 ? 'text-amber-400' : entry.rank === 2 ? 'text-slate-300' : entry.rank === 3 ? 'text-amber-600' : 'text-[var(--c-text-strong)]'"
+													>
+														@if (entry.rank <= 3) {
+															<span class="material-symbols-outlined text-[16px]">emoji_events</span>
+														}
+														<span>#{{ entry.rank }}</span>
+														<span class="text-xs font-normal text-[var(--c-text-muted)]">/ {{ entry.totalParticipants }}</span>
+													</span>
+												} @else {
+													<span class="text-sm font-semibold text-[var(--c-text-muted)]">&mdash;</span>
+												}
+											</div>
+
+											<!-- Total Score -->
+											<div class="text-left sm:text-right">
+												<span class="block text-[10px] uppercase tracking-wider text-[var(--c-text-muted)]">{{ ts.t('history.totalScore') }}</span>
+												<span class="text-sm font-bold text-[var(--c-primary)]">
+													@if (entry.scoringMetric === 'weight') {
+														{{ entry.totalScore | number:'1.2-2' }} kg
+													} @else {
+														{{ entry.totalScore | number:'1.1-1' }} cm
+													}
+												</span>
+											</div>
+
+											<!-- Best Catch -->
+											<div class="text-left sm:text-right">
+												<span class="block text-[10px] uppercase tracking-wider text-[var(--c-text-muted)]">{{ ts.t('history.bestCatch') }}</span>
+												<span class="text-sm font-semibold text-[var(--c-text-strong)]">
+													@if (entry.bestCatchValue > 0) {
+														{{ entry.scoringMetric === 'weight' ? (entry.bestCatchValue | number:'1.2-2') + ' kg' : entry.bestCatchValue + ' cm' }}
+													} @else {
+														&mdash;
+													}
+												</span>
+											</div>
+
+											<!-- Catches Count -->
+											<div class="text-left sm:text-right">
+												<span class="block text-[10px] uppercase tracking-wider text-[var(--c-text-muted)]">{{ ts.t('catch.leaderboardCatches') }}</span>
+												<span class="text-sm font-semibold text-[var(--c-text-strong)]">{{ entry.catchesCount }}</span>
+											</div>
+
+											<span class="material-symbols-outlined text-[20px] text-[var(--c-text-muted)] transition-transform" [class.rotate-180]="expandedHistoryTournamentId() === entry.tournamentId">
+												expand_more
+											</span>
+										</div>
+									</button>
+
+									<!-- Expandable Details -->
+									@if (expandedHistoryTournamentId() === entry.tournamentId) {
+										<div class="border-t border-[var(--c-border)] bg-[var(--c-bg-secondary)]/30 p-4 sm:p-5 space-y-4">
+											<div class="flex flex-wrap items-center justify-between gap-2">
+												<h5 class="text-xs font-bold uppercase tracking-wider text-[var(--c-text-muted)]">
+													{{ ts.t('catch.myCatches') }} ({{ entry.catchesCount }})
+												</h5>
+												<a
+													[routerLink]="['/tournaments']"
+													[queryParams]="{ id: entry.tournamentId }"
+													class="theme-interactive inline-flex items-center gap-1.5 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--c-text-strong)] hover:border-[var(--c-primary)]"
+												>
+													<span>{{ ts.t('history.openTournament') }}</span>
+													<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+												</a>
+											</div>
+
+											@if (entry.userCatches.length > 0) {
+												<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+													@for (c of entry.userCatches; track c.id) {
+														<div class="flex items-center justify-between gap-3 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-3 text-xs">
+															<div class="min-w-0 flex-1 space-y-1">
+																<div class="flex flex-wrap items-center gap-2">
+																	<span class="font-bold text-[var(--c-text-strong)]">{{ c.species }}</span>
+																	<span class="font-semibold text-[var(--c-primary)]">
+																		@if (entry.scoringMetric === 'weight') {
+																			{{ c.weightKg ? (c.weightKg + ' kg') : (c.lengthCm + ' cm') }}
+																		} @else {
+																			{{ c.lengthCm }} cm
+																		}
+																	</span>
+																	@if (entry.scoringMetric === 'weight' && c.weightKg && c.lengthCm) {
+																		<span class="text-[var(--c-text-muted)]">({{ c.lengthCm }} cm)</span>
+																	} @else if (entry.scoringMetric === 'length' && c.weightKg) {
+																		<span class="text-[var(--c-text-muted)]">({{ c.weightKg }} kg)</span>
+																	}
+																</div>
+																@if (formatCatchTime(c.submittedAt || c.createdAt); as formattedTime) {
+																	<div class="flex items-center gap-1 text-[11px] text-[var(--c-text-muted)]">
+																		<span class="material-symbols-outlined text-[13px]">schedule</span>
+																		<span>{{ formattedTime }}</span>
+																	</div>
+																}
+															</div>
+															@if (c.photoUrl) {
+																<a
+																	[href]="c.photoUrl"
+																	target="_blank"
+																	rel="noopener noreferrer"
+																	class="shrink-0 block h-12 w-16 overflow-hidden rounded-lg border border-[var(--c-border)] bg-black/10"
+																	[title]="ts.t('catch.viewPhoto')"
+																>
+																	<img [src]="c.photoUrl" [alt]="c.species" class="h-full w-full object-cover" />
+																</a>
+															}
+														</div>
+													}
+												</div>
+											} @else {
+												<p class="text-xs text-[var(--c-text-muted)]">{{ ts.t('history.noApprovedCatchesInTournament') }}</p>
+											}
+										</div>
+									}
+								</div>
+							}
+						</div>
+					}
 				</div>
 			}
 		} @else {

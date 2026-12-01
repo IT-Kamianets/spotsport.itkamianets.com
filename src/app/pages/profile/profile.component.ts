@@ -1,5 +1,6 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { DecimalPipe, isPlatformBrowser } from '@angular/common';
+import { Component, computed, inject, PLATFORM_ID, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
 	AbstractControl,
 	FormControl,
@@ -8,28 +9,177 @@ import {
 	ValidationErrors,
 	Validators,
 } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ThemeService } from '@wawjs/ngx-ui';
+import { catchError, combineLatest, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
+import {
+	CatchItem,
+	formatCatchTime,
+	TournamentItem,
+	TournamentService,
+} from '../../services/tournament.service';
 import { AppLang, TranslationService } from '../../services/translation.service';
 import { ScrollService } from '../../services/scroll.service';
 
 export type ProfileTab = 'personal' | 'history' | 'settings' | 'auth';
 export type AuthSubTab = 'register' | 'login' | 'recovery';
+export type HistoryStatusFilter = 'all' | 'completed' | 'active';
+
+export interface TournamentHistoryEntry {
+	tournament: TournamentItem;
+	tournamentId: string;
+	scoringMetric: 'weight' | 'length';
+	statusCategory: 'completed' | 'active';
+	userCatches: CatchItem[];
+	catchesCount: number;
+	totalScore: number;
+	bestCatchValue: number;
+	bestCatchSpecies: string | null;
+	rank: number | null;
+	totalParticipants: number;
+}
+
+export interface PersonalBestEntry {
+	value: number;
+	species: string;
+	tournamentTitle: string;
+	tournamentId: string;
+}
+
+export interface AnglerSummaryStats {
+	totalTournaments: number;
+	podiumFinishes: number;
+	totalApprovedCatches: number;
+	bestByWeight: PersonalBestEntry | null;
+	bestByLength: PersonalBestEntry | null;
+}
 
 @Component({
 	selector: 'app-profile',
-	imports: [ReactiveFormsModule],
+	imports: [DecimalPipe, ReactiveFormsModule, RouterLink],
 	templateUrl: './profile.component.html',
 })
 export class ProfileComponent {
 	private readonly _route = inject(ActivatedRoute);
+	private readonly _platformId = inject(PLATFORM_ID);
+	private readonly _isBrowser = isPlatformBrowser(this._platformId);
 	private readonly _themeService = inject(ThemeService);
 	private readonly _authService = inject(AuthService);
+	private readonly _tournamentService = inject(TournamentService);
 	private readonly _scrollService = inject(ScrollService);
 	public readonly ts = inject(TranslationService);
 
 	protected readonly currentUser = toSignal(this._authService.authState$, { initialValue: null });
+
+	// Tournament History state & signals
+	protected readonly historyFilter = signal<HistoryStatusFilter>('all');
+	protected readonly expandedHistoryTournamentId = signal<string | null>(null);
+	protected readonly historyLoading = signal<boolean>(false);
+
+	private readonly _historyEntries$ = toObservable(this.currentUser).pipe(
+		switchMap((user) => {
+			if (!user) {
+				this.historyLoading.set(false);
+				return of([] as TournamentHistoryEntry[]);
+			}
+			this.historyLoading.set(true);
+			const cacheKey = `spotsport_angler_history_${user.uid}`;
+			return this._tournamentService.getTournaments().pipe(
+				switchMap((tournaments) => {
+					if (!tournaments || tournaments.length === 0) {
+						this.historyLoading.set(false);
+						return of(this._readHistoryCache(cacheKey));
+					}
+					const perTournament$ = tournaments.map((tourn) => {
+						const tid = tourn.id || tourn.title;
+						return combineLatest([
+							this._tournamentService.getParticipants(tid),
+							this._tournamentService.getCatches(tid),
+						]).pipe(
+							map(([participants, catches]) =>
+								this._buildHistoryEntry(tourn, tid, participants, catches, user),
+							),
+							catchError(() => of(null)),
+						);
+					});
+					return combineLatest(perTournament$).pipe(
+						map((entries) => {
+							const valid = entries
+								.filter((e): e is TournamentHistoryEntry => e !== null)
+								.sort((a, b) => {
+									const da = a.tournament.date ? new Date(a.tournament.date).getTime() : 0;
+									const db = b.tournament.date ? new Date(b.tournament.date).getTime() : 0;
+									return (isNaN(db) ? 0 : db) - (isNaN(da) ? 0 : da);
+								});
+							this._writeHistoryCache(cacheKey, valid);
+							this.historyLoading.set(false);
+							return valid;
+						}),
+					);
+				}),
+				catchError(() => {
+					this.historyLoading.set(false);
+					return of(this._readHistoryCache(cacheKey));
+				}),
+			);
+		}),
+	);
+
+	protected readonly tournamentHistory = toSignal(this._historyEntries$, {
+		initialValue: [] as TournamentHistoryEntry[],
+	});
+
+	protected readonly filteredHistory = computed(() => {
+		const filter = this.historyFilter();
+		const list = this.tournamentHistory();
+		if (filter === 'all') return list;
+		return list.filter((entry) => entry.statusCategory === filter);
+	});
+
+	protected readonly anglerSummary = computed<AnglerSummaryStats>(() => {
+		const history = this.tournamentHistory();
+		let podiumFinishes = 0;
+		let totalApprovedCatches = 0;
+		let bestByWeight: PersonalBestEntry | null = null;
+		let bestByLength: PersonalBestEntry | null = null;
+
+		for (const entry of history) {
+			if (entry.rank !== null && entry.rank <= 3) {
+				podiumFinishes += 1;
+			}
+			totalApprovedCatches += entry.catchesCount;
+
+			for (const c of entry.userCatches) {
+				const w = c.weightKg ? Number(c.weightKg) : 0;
+				const l = Number(c.lengthCm) || 0;
+				if (w > 0 && (!bestByWeight || w > bestByWeight.value)) {
+					bestByWeight = {
+						value: w,
+						species: c.species,
+						tournamentTitle: entry.tournament.title,
+						tournamentId: entry.tournamentId,
+					};
+				}
+				if (l > 0 && (!bestByLength || l > bestByLength.value)) {
+					bestByLength = {
+						value: l,
+						species: c.species,
+						tournamentTitle: entry.tournament.title,
+						tournamentId: entry.tournamentId,
+					};
+				}
+			}
+		}
+
+		return {
+			totalTournaments: history.length,
+			podiumFinishes,
+			totalApprovedCatches,
+			bestByWeight,
+			bestByLength,
+		};
+	});
 
 	protected readonly activeTab = signal<ProfileTab>('personal');
 	protected readonly activeAuthTab = signal<AuthSubTab>('register');
@@ -320,5 +470,168 @@ export class ProfileComponent {
 
 	protected getNextLanguage() {
 		return this.ts.getNextLanguage();
+	}
+
+	protected setHistoryFilter(filter: HistoryStatusFilter): void {
+		this.historyFilter.set(filter);
+	}
+
+	protected toggleHistoryTournament(tournamentId: string): void {
+		this.expandedHistoryTournamentId.update((current) =>
+			current === tournamentId ? null : tournamentId,
+		);
+	}
+
+	protected formatCatchTime(val: unknown): string {
+		return formatCatchTime(val);
+	}
+
+	private _detectScoringMetric(tourn: TournamentItem): 'weight' | 'length' {
+		if (tourn.scoringMode === 'weight') return 'weight';
+		if (tourn.scoringMode === 'length') return 'length';
+		const text = `${(tourn.rules || '').toLowerCase()} ${(tourn.description || '').toLowerCase()}`;
+		if (text.includes('ваг') || text.includes('weight') || text.includes('gram') || text.includes('грам')) {
+			return 'weight';
+		}
+		return 'length';
+	}
+
+	private _buildHistoryEntry(
+		tourn: TournamentItem,
+		tournamentId: string,
+		participants: { userId: string; email: string | null }[],
+		catches: CatchItem[],
+		user: { uid: string; email: string | null },
+	): TournamentHistoryEntry | null {
+		const approved = catches.filter((c) => c.status === 'approved' || !c.status);
+		const seenIds = new Set<string>();
+		const uniqueApproved: CatchItem[] = [];
+		for (const c of approved) {
+			if (c.id) {
+				if (seenIds.has(c.id)) continue;
+				seenIds.add(c.id);
+			}
+			uniqueApproved.push(c);
+		}
+
+		const userEmailLower = user.email?.toLowerCase() || null;
+		const isRegistered = participants.some(
+			(p) => p.userId === user.uid || (userEmailLower && p.email?.toLowerCase() === userEmailLower),
+		);
+		const userCatches = uniqueApproved.filter((c) => c.userId === user.uid);
+
+		if (!isRegistered && userCatches.length === 0) {
+			return null;
+		}
+
+		const scoringMetric = this._detectScoringMetric(tourn);
+		const statusCategory: 'completed' | 'active' =
+			tourn.status === 'completed' || tourn.status === 'finished' ? 'completed' : 'active';
+
+		// Compute leaderboard standings using the same sorting logic as tournaments.component.ts
+		const map = new Map<
+			string,
+			{
+				userId: string;
+				totalLengthCm: number;
+				totalWeightKg: number;
+				bestLengthCm: number;
+				bestWeightKg: number;
+			}
+		>();
+
+		for (const c of uniqueApproved) {
+			const existing = map.get(c.userId);
+			const weight = c.weightKg ? Number(c.weightKg) : 0;
+			const length = Number(c.lengthCm) || 0;
+			if (existing) {
+				existing.totalLengthCm += length;
+				existing.totalWeightKg += weight;
+				if (length > existing.bestLengthCm) existing.bestLengthCm = length;
+				if (weight > existing.bestWeightKg) existing.bestWeightKg = weight;
+			} else {
+				map.set(c.userId, {
+					userId: c.userId,
+					totalLengthCm: length,
+					totalWeightKg: weight,
+					bestLengthCm: length,
+					bestWeightKg: weight,
+				});
+			}
+		}
+
+		const sorted = Array.from(map.values()).sort((a, b) => {
+			if (scoringMetric === 'weight') {
+				if (Math.abs(b.totalWeightKg - a.totalWeightKg) > 0.0001) {
+					return b.totalWeightKg - a.totalWeightKg;
+				}
+				if (Math.abs(b.bestWeightKg - a.bestWeightKg) > 0.0001) {
+					return b.bestWeightKg - a.bestWeightKg;
+				}
+				return b.totalLengthCm - a.totalLengthCm;
+			}
+			if (Math.abs(b.totalLengthCm - a.totalLengthCm) > 0.01) {
+				return b.totalLengthCm - a.totalLengthCm;
+			}
+			if (Math.abs(b.bestLengthCm - a.bestLengthCm) > 0.01) {
+				return b.bestLengthCm - a.bestLengthCm;
+			}
+			return b.totalWeightKg - a.totalWeightKg;
+		});
+
+		const userRankIndex = sorted.findIndex((row) => row.userId === user.uid);
+		const rank = userRankIndex >= 0 ? userRankIndex + 1 : null;
+		const userRow = userRankIndex >= 0 ? sorted[userRankIndex] : null;
+
+		let totalScore = 0;
+		let bestCatchValue = 0;
+		let bestCatchSpecies: string | null = null;
+
+		if (userRow) {
+			totalScore = scoringMetric === 'weight' ? userRow.totalWeightKg : userRow.totalLengthCm;
+			bestCatchValue = scoringMetric === 'weight' ? userRow.bestWeightKg : userRow.bestLengthCm;
+		}
+
+		for (const c of userCatches) {
+			const val = scoringMetric === 'weight' ? (c.weightKg ? Number(c.weightKg) : 0) : (Number(c.lengthCm) || 0);
+			if (val > 0 && val >= bestCatchValue) {
+				bestCatchSpecies = c.species;
+			}
+		}
+
+		return {
+			tournament: tourn,
+			tournamentId,
+			scoringMetric,
+			statusCategory,
+			userCatches,
+			catchesCount: userCatches.length,
+			totalScore,
+			bestCatchValue,
+			bestCatchSpecies,
+			rank,
+			totalParticipants: Math.max(participants.length, sorted.length),
+		};
+	}
+
+	private _readHistoryCache(key: string): TournamentHistoryEntry[] {
+		if (!this._isBrowser) return [];
+		try {
+			const raw = localStorage.getItem(key);
+			if (!raw) return [];
+			const parsed = JSON.parse(raw);
+			return Array.isArray(parsed) ? (parsed as TournamentHistoryEntry[]) : [];
+		} catch {
+			return [];
+		}
+	}
+
+	private _writeHistoryCache(key: string, entries: TournamentHistoryEntry[]): void {
+		if (!this._isBrowser) return;
+		try {
+			localStorage.setItem(key, JSON.stringify(entries));
+		} catch {
+			// Ignore storage quota errors
+		}
 	}
 }
