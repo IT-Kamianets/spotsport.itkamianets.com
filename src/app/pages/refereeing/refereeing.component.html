@@ -193,14 +193,14 @@
 													<div class="flex flex-wrap items-center gap-2">
 														<span class="font-bold text-[var(--c-text-strong)] text-sm">{{ c.species }}</span>
 														@if (activeScoringMode() === 'weight') {
-															<span class="font-semibold text-[var(--c-primary)]">{{ c.weightKg ? (c.weightKg + ' kg') : (c.lengthCm + ' cm') }}</span>
+															<span class="font-semibold text-[var(--c-primary)]">{{ c.weightKg ? unitsService.formatWeight(c.weightKg) : unitsService.formatLength(c.lengthCm) }}</span>
 															@if (c.weightKg && c.lengthCm) {
-																<span class="text-[var(--c-text-muted)]">({{ c.lengthCm }} cm)</span>
+																<span class="text-[var(--c-text-muted)]">({{ unitsService.formatLength(c.lengthCm) }})</span>
 															}
 														} @else {
-															<span class="font-semibold text-[var(--c-primary)]">{{ c.lengthCm }} cm</span>
+															<span class="font-semibold text-[var(--c-primary)]">{{ unitsService.formatLength(c.lengthCm) }}</span>
 															@if (c.weightKg) {
-																<span class="text-[var(--c-text-muted)]">({{ c.weightKg }} kg)</span>
+																<span class="text-[var(--c-text-muted)]">({{ unitsService.formatWeight(c.weightKg) }})</span>
 															}
 														}
 														<span
@@ -468,14 +468,14 @@
 															{{ c.species }}
 														</span>
 														@if (activeScoringMode() === 'weight') {
-															<span class="font-semibold text-[var(--c-text-strong)]">{{ c.weightKg ? (c.weightKg + ' kg') : (c.lengthCm + ' cm') }}</span>
+															<span class="font-semibold text-[var(--c-text-strong)]">{{ c.weightKg ? unitsService.formatWeight(c.weightKg) : unitsService.formatLength(c.lengthCm) }}</span>
 															@if (c.weightKg && c.lengthCm) {
-																<span class="text-[var(--c-text-muted)]">({{ c.lengthCm }} cm)</span>
+																<span class="text-[var(--c-text-muted)]">({{ unitsService.formatLength(c.lengthCm) }})</span>
 															}
 														} @else {
-															<span class="font-semibold text-[var(--c-text-strong)]">{{ c.lengthCm }} cm</span>
+															<span class="font-semibold text-[var(--c-text-strong)]">{{ unitsService.formatLength(c.lengthCm) }}</span>
 															@if (c.weightKg) {
-																<span class="text-[var(--c-text-muted)]">({{ c.weightKg }} kg)</span>
+																<span class="text-[var(--c-text-muted)]">({{ unitsService.formatWeight(c.weightKg) }})</span>
 															}
 														}
 														<span
@@ -675,17 +675,17 @@
 														</td>
 														@if (activeScoringMode() === 'weight') {
 															<td class="py-2.5 pr-3 text-right font-semibold">
-																{{ row.totalWeightKg | number:'1.2-2' }} kg
+																{{ unitsService.formatWeight(row.totalWeightKg) }}
 															</td>
 															<td class="py-2.5 pr-3 text-right">
-																{{ row.bestWeightKg > 0 ? (row.bestWeightKg | number:'1.2-2') + ' kg' : '—' }}
+																{{ row.bestWeightKg > 0 ? unitsService.formatWeight(row.bestWeightKg) : '—' }}
 															</td>
 														} @else {
 															<td class="py-2.5 pr-3 text-right font-semibold">
-																{{ row.totalLengthCm | number:'1.1-1' }} cm
+																{{ unitsService.formatLength(row.totalLengthCm) }}
 															</td>
 															<td class="py-2.5 pr-3 text-right">
-																{{ row.bestLengthCm }} cm
+																{{ unitsService.formatLength(row.bestLengthCm) }}
 															</td>
 														}
 													</tr>

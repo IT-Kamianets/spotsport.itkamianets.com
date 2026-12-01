@@ -28,12 +28,12 @@ import {
 } from '../../services/tournament.service';
 import { AppLang, TranslationService } from '../../services/translation.service';
 import { ScrollService } from '../../services/scroll.service';
+import { LengthUnit, UnitsService, WeightUnit } from '../../services/units.service';
 
 export type ProfileTab = 'personal' | 'history' | 'settings' | 'auth';
 export type AuthSubTab = 'register' | 'login' | 'recovery';
 export type HistoryStatusFilter = 'all' | 'completed' | 'active';
-export type LengthUnit = 'cm' | 'in';
-export type WeightUnit = 'kg' | 'lb';
+export type { LengthUnit, WeightUnit };
 
 export interface AnglerNotificationPrefs {
 	catchUpdates: boolean;
@@ -105,6 +105,7 @@ export class ProfileComponent {
 	private readonly _firestore = inject(Firestore);
 	private readonly _tournamentService = inject(TournamentService);
 	private readonly _scrollService = inject(ScrollService);
+	public readonly unitsService = inject(UnitsService);
 	public readonly ts = inject(TranslationService);
 
 	protected readonly currentUser = toSignal(this._authService.authState$, { initialValue: null });
@@ -728,10 +729,12 @@ export class ProfileComponent {
 	}
 
 	protected setLengthUnit(unit: LengthUnit): void {
+		this.unitsService.setLengthUnit(unit);
 		this._updateSettings((prev) => ({ ...prev, lengthUnit: unit }));
 	}
 
 	protected setWeightUnit(unit: WeightUnit): void {
+		this.unitsService.setWeightUnit(unit);
 		this._updateSettings((prev) => ({ ...prev, weightUnit: unit }));
 	}
 
@@ -899,6 +902,8 @@ export class ProfileComponent {
 				lastSyncedAt: typeof prefs.lastSyncedAt === 'string' ? prefs.lastSyncedAt : current.lastSyncedAt,
 			};
 			this.anglerSettings.set(merged);
+			this.unitsService.setLengthUnit(merged.lengthUnit);
+			this.unitsService.setWeightUnit(merged.weightUnit);
 			this._saveLocalSettings(merged);
 		} catch {
 			// Offline or permission fallback: keep local settings

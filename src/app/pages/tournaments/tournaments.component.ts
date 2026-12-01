@@ -24,6 +24,7 @@ import {
 } from '../../services/tournament.service';
 import { TranslationService } from '../../services/translation.service';
 import { ScrollService } from '../../services/scroll.service';
+import { UnitsService } from '../../services/units.service';
 
 export type TournamentMainMode = 'view' | 'editor';
 export type TournamentTab = 'overview' | 'participants' | 'status' | 'leaderboard';
@@ -54,6 +55,7 @@ export class TournamentsComponent {
 	public readonly authService = inject(AuthService);
 	public readonly tournamentService = inject(TournamentService);
 	public readonly ts = inject(TranslationService);
+	public readonly unitsService = inject(UnitsService);
 
 	// Current authenticated user signal
 	protected readonly currentUser = toSignal(this.authService.authState$, {
@@ -913,7 +915,7 @@ export class TournamentsComponent {
 		const tournId = tourn.id || tourn.title;
 		const values = this.catchForm.getRawValue();
 
-		// Normalize weight according to selected unit (g vs kg)
+		// Normalize weight according to selected unit (g vs kg/lb)
 		let normalizedWeightKg: number | null = null;
 		let normalizedWeightGrams: number | null = null;
 		if (values.weightKg != null && !isNaN(Number(values.weightKg))) {
@@ -922,14 +924,14 @@ export class TournamentsComponent {
 				normalizedWeightGrams = Math.round(rawWeight);
 				normalizedWeightKg = Math.round((rawWeight / 1000) * 1000) / 1000;
 			} else {
-				normalizedWeightKg = rawWeight;
-				normalizedWeightGrams = Math.round(rawWeight * 1000);
+				normalizedWeightKg = this.unitsService.toBaseKg(rawWeight);
+				normalizedWeightGrams = Math.round(normalizedWeightKg * 1000);
 			}
 		}
 
-		// Normalize length: if tournament is weight-based and user didn't enter length, fallback cleanly
+		// Normalize length to canonical cm
 		const normalizedLengthCm = values.lengthCm != null && !isNaN(Number(values.lengthCm))
-			? Number(values.lengthCm)
+			? this.unitsService.toBaseCm(Number(values.lengthCm))
 			: 0;
 
 		this.isSubmittingCatch.set(true);

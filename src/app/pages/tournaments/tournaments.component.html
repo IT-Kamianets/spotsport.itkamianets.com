@@ -594,11 +594,11 @@
 													<td class="py-2.5 pr-3 max-w-[160px] truncate">{{ row.displayName }}</td>
 													<td class="py-2.5 pr-3 text-right font-medium">{{ row.catches }}</td>
 													@if (activeScoringMode() === 'weight') {
-														<td class="py-2.5 pr-3 text-right font-semibold">{{ row.totalWeightKg | number:'1.2-2' }} kg</td>
-														<td class="py-2.5 pr-3 text-right">{{ row.bestWeightKg > 0 ? (row.bestWeightKg | number:'1.2-2') + ' kg' : '—' }}</td>
+														<td class="py-2.5 pr-3 text-right font-semibold">{{ unitsService.formatWeight(row.totalWeightKg) }}</td>
+														<td class="py-2.5 pr-3 text-right">{{ row.bestWeightKg > 0 ? unitsService.formatWeight(row.bestWeightKg) : '—' }}</td>
 													} @else {
-														<td class="py-2.5 pr-3 text-right font-semibold">{{ row.totalLengthCm | number:'1.1-1' }} cm</td>
-														<td class="py-2.5 pr-3 text-right">{{ row.bestLengthCm }} cm</td>
+														<td class="py-2.5 pr-3 text-right font-semibold">{{ unitsService.formatLength(row.totalLengthCm) }}</td>
+														<td class="py-2.5 pr-3 text-right">{{ unitsService.formatLength(row.bestLengthCm) }}</td>
 													}
 												</tr>
 											}
@@ -631,14 +631,14 @@
 														<span class="font-bold text-[var(--c-text-strong)]">{{ formatSpecies(c.species) }}</span>
 														<span class="text-[var(--c-text-muted)]">&middot;</span>
 														@if (activeScoringMode() === 'weight') {
-															<span class="font-semibold text-[var(--c-primary)]">{{ c.weightKg ? (c.weightKg + ' kg') : (c.lengthCm + ' cm') }}</span>
+															<span class="font-semibold text-[var(--c-primary)]">{{ c.weightKg ? unitsService.formatWeight(c.weightKg) : unitsService.formatLength(c.lengthCm) }}</span>
 															@if (c.weightKg && c.lengthCm) {
-																<span class="text-[var(--c-text-muted)]">({{ c.lengthCm }} cm)</span>
+																<span class="text-[var(--c-text-muted)]">({{ unitsService.formatLength(c.lengthCm) }})</span>
 															}
 														} @else {
-															<span class="font-semibold text-[var(--c-primary)]">{{ c.lengthCm }} cm</span>
+															<span class="font-semibold text-[var(--c-primary)]">{{ unitsService.formatLength(c.lengthCm) }}</span>
 															@if (c.weightKg) {
-																<span class="text-[var(--c-text-muted)]">({{ c.weightKg }} kg)</span>
+																<span class="text-[var(--c-text-muted)]">({{ unitsService.formatWeight(c.weightKg) }})</span>
 															}
 														}
 													</div>
@@ -1624,7 +1624,7 @@
 											? 'bg-[var(--c-primary)] text-white'
 											: 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
 									>
-										кг
+										{{ unitsService.getWeightUnitLabel() }}
 									</button>
 								</div>
 							</div>
@@ -1640,7 +1640,7 @@
 									class="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-2.5 text-sm text-[var(--c-text)] placeholder:text-[var(--c-text-muted)] focus:border-[var(--c-primary)] focus:outline-none transition-colors"
 								/>
 								<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--c-text-muted)]">
-									{{ weightInputUnit() }}
+									{{ weightInputUnit() === 'g' ? 'г' : unitsService.getWeightUnitLabel() }}
 								</span>
 							</div>
 
@@ -1665,7 +1665,7 @@
 									class="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-2.5 text-sm text-[var(--c-text)] placeholder:text-[var(--c-text-muted)] focus:border-[var(--c-primary)] focus:outline-none transition-colors"
 								/>
 								<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--c-text-muted)]">
-									см
+									{{ unitsService.getLengthUnitLabel() }}
 								</span>
 							</div>
 						</div>
@@ -1686,7 +1686,7 @@
 									class="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-2.5 text-sm text-[var(--c-text)] placeholder:text-[var(--c-text-muted)] focus:border-[var(--c-primary)] focus:outline-none transition-colors"
 								/>
 								<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--c-text-muted)]">
-									см
+									{{ unitsService.getLengthUnitLabel() }}
 								</span>
 							</div>
 							@if (catchForm.controls.lengthCm.invalid && catchForm.controls.lengthCm.touched) {
@@ -1719,7 +1719,7 @@
 											? 'bg-[var(--c-primary)] text-white'
 											: 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
 									>
-										кг
+										{{ unitsService.getWeightUnitLabel() }}
 									</button>
 								</div>
 							</div>
@@ -1735,7 +1735,7 @@
 									class="w-full rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-3 py-2.5 text-sm text-[var(--c-text)] placeholder:text-[var(--c-text-muted)] focus:border-[var(--c-primary)] focus:outline-none transition-colors"
 								/>
 								<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--c-text-muted)]">
-									{{ weightInputUnit() }}
+									{{ weightInputUnit() === 'g' ? 'г' : unitsService.getWeightUnitLabel() }}
 								</span>
 							</div>
 

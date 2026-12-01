@@ -17,6 +17,7 @@ import {
 } from '../../services/tournament.service';
 import { TranslationService } from '../../services/translation.service';
 import { ScrollService } from '../../services/scroll.service';
+import { UnitsService } from '../../services/units.service';
 
 export type RefereeingMode = 'catch' | 'judging';
 export type CatchTab = 'status' | 'offline';
@@ -34,6 +35,7 @@ export class RefereeingComponent {
 	public readonly authService = inject(AuthService);
 	public readonly tournamentService = inject(TournamentService);
 	public readonly ts = inject(TranslationService);
+	public readonly unitsService = inject(UnitsService);
 	private readonly _scrollService = inject(ScrollService);
 
 	// Online status signal
