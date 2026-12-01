@@ -392,10 +392,10 @@ const TRANSLATIONS_EN: Record<string, string> = {
 	'catch.leaderboardHeading': 'Live Catches & Leaderboard',
 	'catch.leaderboardAngler': 'Angler',
 	'catch.leaderboardCatches': 'Catches',
-	'catch.leaderboardTotalWeight': 'Total Weight (kg)',
-	'catch.leaderboardBestWeight': 'Best Weight (kg)',
-	'catch.leaderboardTotalLength': 'Total Length (cm)',
-	'catch.leaderboardBestLength': 'Best Length (cm)',
+	'catch.leaderboardTotalWeight': 'Total Weight',
+	'catch.leaderboardBestWeight': 'Best Weight',
+	'catch.leaderboardTotalLength': 'Total Length',
+	'catch.leaderboardBestLength': 'Best Length',
 	'catch.noCatches': 'No catches submitted yet for this tournament. Be the first to register a catch!',
 
 	// Catch Statuses & Moderation
@@ -896,10 +896,10 @@ const TRANSLATIONS_UK: Record<string, string> = {
 	'catch.leaderboardHeading': 'Жива таблиця виловів та результатів',
 	'catch.leaderboardAngler': 'Рибалка',
 	'catch.leaderboardCatches': 'Вилови',
-	'catch.leaderboardTotalWeight': 'Загальна вага (кг)',
-	'catch.leaderboardBestWeight': 'Найбільша вага (кг)',
-	'catch.leaderboardTotalLength': 'Загальна довжина (см)',
-	'catch.leaderboardBestLength': 'Найбільша довжина (см)',
+	'catch.leaderboardTotalWeight': 'Загальна вага',
+	'catch.leaderboardBestWeight': 'Найбільша вага',
+	'catch.leaderboardTotalLength': 'Загальна довжина',
+	'catch.leaderboardBestLength': 'Найбільша довжина',
 	'catch.noCatches': 'Виловів для цього турніру ще не зареєстровано. Зафіксуйте перший вилов!',
 
 	// Catch Statuses & Moderation

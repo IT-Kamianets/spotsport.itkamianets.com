@@ -573,11 +573,11 @@
 												<th class="pb-2 pr-3 font-semibold">{{ ts.t('catch.leaderboardAngler') }}</th>
 												<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardCatches') }}</th>
 												@if (activeScoringMode() === 'weight') {
-													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardTotalWeight') }}</th>
-													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardBestWeight') }}</th>
+													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardTotalWeight') }} ({{ unitsService.getWeightUnitLabel() }})</th>
+													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardBestWeight') }} ({{ unitsService.getWeightUnitLabel() }})</th>
 												} @else {
-													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardTotalLength') }}</th>
-													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardBestLength') }}</th>
+													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardTotalLength') }} ({{ unitsService.getLengthUnitLabel() }})</th>
+													<th class="pb-2 pr-3 font-semibold text-right">{{ ts.t('catch.leaderboardBestLength') }} ({{ unitsService.getLengthUnitLabel() }})</th>
 												}
 											</tr>
 										</thead>
