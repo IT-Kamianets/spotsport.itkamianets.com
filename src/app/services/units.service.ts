@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
+import { TranslationService } from './translation.service';
 
 export type LengthUnit = 'cm' | 'in';
 export type WeightUnit = 'kg' | 'lb';
@@ -14,6 +15,7 @@ const SETTINGS_STORAGE_KEY = 'spotsport_angler_settings_v1';
 export class UnitsService {
 	private readonly _platformId = inject(PLATFORM_ID);
 	private readonly _isBrowser = isPlatformBrowser(this._platformId);
+	private readonly _ts = inject(TranslationService);
 
 	public readonly lengthUnit = signal<LengthUnit>(this._readInitialLengthUnit());
 	public readonly weightUnit = signal<WeightUnit>(this._readInitialWeightUnit());
@@ -29,11 +31,13 @@ export class UnitsService {
 	}
 
 	public getLengthUnitLabel(): string {
-		return this.lengthUnit() === 'in' ? 'in' : 'cm';
+		if (this.lengthUnit() === 'in') return 'in';
+		return this._ts.currentLang() === 'uk' ? 'см' : 'cm';
 	}
 
 	public getWeightUnitLabel(): string {
-		return this.weightUnit() === 'lb' ? 'lb' : 'kg';
+		if (this.weightUnit() === 'lb') return 'lb';
+		return this._ts.currentLang() === 'uk' ? 'кг' : 'kg';
 	}
 
 	public formatLengthValue(cm: number, decimals = 1): number {

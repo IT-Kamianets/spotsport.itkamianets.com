@@ -264,8 +264,8 @@
 								</div>
 							</div>
 							<span class="rounded-full border border-[var(--c-border)] bg-[var(--c-bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-[var(--c-text-muted)]">
-								{{ anglerSettings().lengthUnit === 'cm' ? '10 cm = 3.94 in' : '10 in = 25.4 cm' }} &middot;
-								{{ anglerSettings().weightUnit === 'kg' ? '1 kg = 2.20 lb' : '1 lb = 0.454 kg' }}
+								{{ anglerSettings().lengthUnit === 'cm' ? ts.t('settings.previewCm') : ts.t('settings.previewIn') }} &middot;
+								{{ anglerSettings().weightUnit === 'kg' ? ts.t('settings.previewKg') : ts.t('settings.previewLb') }}
 							</span>
 						</div>
 
@@ -280,7 +280,7 @@
 										class="rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer"
 										[class]="anglerSettings().lengthUnit === 'cm' ? 'bg-[var(--c-primary)] text-white shadow-xs' : 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
 									>
-										cm / mm
+										{{ ts.t('settings.unitCmMm') }}
 									</button>
 									<button
 										type="button"
@@ -288,7 +288,7 @@
 										class="rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer"
 										[class]="anglerSettings().lengthUnit === 'in' ? 'bg-[var(--c-primary)] text-white shadow-xs' : 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
 									>
-										in (inches)
+										{{ ts.t('settings.unitInInches') }}
 									</button>
 								</div>
 							</div>
@@ -303,7 +303,7 @@
 										class="rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer"
 										[class]="anglerSettings().weightUnit === 'kg' ? 'bg-[var(--c-primary)] text-white shadow-xs' : 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
 									>
-										kg / g
+										{{ ts.t('settings.unitKgG') }}
 									</button>
 									<button
 										type="button"
@@ -311,7 +311,7 @@
 										class="rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer"
 										[class]="anglerSettings().weightUnit === 'lb' ? 'bg-[var(--c-primary)] text-white shadow-xs' : 'text-[var(--c-text-muted)] hover:text-[var(--c-text-strong)]'"
 									>
-										lb (pounds)
+										{{ ts.t('settings.unitLbPounds') }}
 									</button>
 								</div>
 							</div>
