@@ -10,6 +10,13 @@ import {
 	Validators,
 } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import {
+	Auth,
+	EmailAuthProvider,
+	reauthenticateWithCredential,
+	updatePassword,
+} from '@angular/fire/auth';
+import { doc, Firestore, getDoc, serverTimestamp, setDoc } from '@angular/fire/firestore';
 import { ThemeService } from '@wawjs/ngx-ui';
 import { catchError, combineLatest, map, of, switchMap } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
@@ -25,6 +32,34 @@ import { ScrollService } from '../../services/scroll.service';
 export type ProfileTab = 'personal' | 'history' | 'settings' | 'auth';
 export type AuthSubTab = 'register' | 'login' | 'recovery';
 export type HistoryStatusFilter = 'all' | 'completed' | 'active';
+export type LengthUnit = 'cm' | 'in';
+export type WeightUnit = 'kg' | 'lb';
+
+export interface AnglerNotificationPrefs {
+	catchUpdates: boolean;
+	tournamentReminders: boolean;
+	refereeAlerts: boolean;
+}
+
+export interface AnglerSettings {
+	lengthUnit: LengthUnit;
+	weightUnit: WeightUnit;
+	notifications: AnglerNotificationPrefs;
+	autoSync: boolean;
+	lastSyncedAt: string | null;
+}
+
+export function convertLength(value: number, from: LengthUnit, to: LengthUnit): number {
+	if (from === to || isNaN(value)) return value;
+	return from === 'cm' ? Number((value / 2.54).toFixed(2)) : Number((value * 2.54).toFixed(1));
+}
+
+export function convertWeight(value: number, from: WeightUnit, to: WeightUnit): number {
+	if (from === to || isNaN(value)) return value;
+	return from === 'kg'
+		? Number((value * 2.2046226218).toFixed(2))
+		: Number((value / 2.2046226218).toFixed(3));
+}
 
 export interface TournamentHistoryEntry {
 	tournament: TournamentItem;
@@ -66,11 +101,57 @@ export class ProfileComponent {
 	private readonly _isBrowser = isPlatformBrowser(this._platformId);
 	private readonly _themeService = inject(ThemeService);
 	private readonly _authService = inject(AuthService);
+	private readonly _auth = inject(Auth);
+	private readonly _firestore = inject(Firestore);
 	private readonly _tournamentService = inject(TournamentService);
 	private readonly _scrollService = inject(ScrollService);
 	public readonly ts = inject(TranslationService);
 
 	protected readonly currentUser = toSignal(this._authService.authState$, { initialValue: null });
+
+	// Units, Notifications & Offline Sync Settings
+	private readonly _settingsStorageKey = 'spotsport_angler_settings_v1';
+	protected readonly anglerSettings = signal<AnglerSettings>(this._loadLocalSettings());
+	protected readonly isOnline = signal<boolean>(this._isBrowser ? navigator.onLine : true);
+	protected readonly isSyncingNow = signal<boolean>(false);
+	protected readonly settingsFeedback = signal<string | null>(null);
+
+	// Password Change (for email/password users)
+	protected readonly isEmailPasswordUser = computed(() => {
+		const u = this.currentUser();
+		return Boolean(u?.providerData?.some((p) => p.providerId === 'password'));
+	});
+	protected readonly currentPasswordCtrl = new FormControl('', {
+		nonNullable: true,
+		validators: [Validators.required],
+	});
+	protected readonly newPasswordCtrl = new FormControl('', {
+		nonNullable: true,
+		validators: [Validators.required, Validators.minLength(6)],
+	});
+	protected readonly confirmNewPasswordCtrl = new FormControl('', {
+		nonNullable: true,
+		validators: [Validators.required],
+	});
+	protected readonly changePasswordForm = new FormGroup(
+		{
+			currentPassword: this.currentPasswordCtrl,
+			newPassword: this.newPasswordCtrl,
+			confirmPassword: this.confirmNewPasswordCtrl,
+		},
+		{
+			validators: (control: AbstractControl): ValidationErrors | null => {
+				const p = control.get('newPassword')?.value;
+				const cp = control.get('confirmPassword')?.value;
+				return p && cp && p !== cp ? { passwordMismatch: true } : null;
+			},
+		},
+	);
+	protected readonly passwordChangeLoading = signal(false);
+	protected readonly passwordChangeError = signal<string | null>(null);
+	protected readonly passwordChangeSuccess = signal<string | null>(null);
+	protected readonly showCurrentPassword = signal(false);
+	protected readonly showNewPassword = signal(false);
 
 	// Tournament History state & signals
 	protected readonly historyFilter = signal<HistoryStatusFilter>('all');
@@ -268,6 +349,17 @@ export class ProfileComponent {
 
 	constructor() {
 		this._themeService.init();
+
+		if (this._isBrowser) {
+			window.addEventListener('online', () => this.isOnline.set(true));
+			window.addEventListener('offline', () => this.isOnline.set(false));
+		}
+
+		this._authService.authState$.subscribe((user) => {
+			if (user) {
+				void this._loadFirestoreSettings(user.uid);
+			}
+		});
 
 		this._route.queryParams.subscribe((params) => {
 			const tab = params['tab'];
@@ -632,6 +724,184 @@ export class ProfileComponent {
 			localStorage.setItem(key, JSON.stringify(entries));
 		} catch {
 			// Ignore storage quota errors
+		}
+	}
+
+	protected setLengthUnit(unit: LengthUnit): void {
+		this._updateSettings((prev) => ({ ...prev, lengthUnit: unit }));
+	}
+
+	protected setWeightUnit(unit: WeightUnit): void {
+		this._updateSettings((prev) => ({ ...prev, weightUnit: unit }));
+	}
+
+	protected toggleNotificationPref(key: keyof AnglerNotificationPrefs): void {
+		this._updateSettings((prev) => ({
+			...prev,
+			notifications: {
+				...prev.notifications,
+				[key]: !prev.notifications[key],
+			},
+		}));
+	}
+
+	protected toggleAutoSync(): void {
+		this._updateSettings((prev) => ({ ...prev, autoSync: !prev.autoSync }));
+	}
+
+	protected async syncNow(): Promise<void> {
+		this.isSyncingNow.set(true);
+		this.settingsFeedback.set(null);
+		try {
+			const nowIso = new Date().toISOString();
+			const updated: AnglerSettings = {
+				...this.anglerSettings(),
+				lastSyncedAt: nowIso,
+			};
+			this.anglerSettings.set(updated);
+			this._saveLocalSettings(updated);
+			const user = this._auth.currentUser;
+			if (user) {
+				await this._syncSettingsToFirestore(user.uid, updated);
+			}
+			this.settingsFeedback.set(this.ts.t('settings.syncSuccess'));
+		} catch {
+			this.settingsFeedback.set(this.ts.t('settings.syncError'));
+		} finally {
+			this.isSyncingNow.set(false);
+		}
+	}
+
+	protected async submitChangePassword(): Promise<void> {
+		this.passwordChangeError.set(null);
+		this.passwordChangeSuccess.set(null);
+
+		if (this.changePasswordForm.invalid) {
+			this.changePasswordForm.markAllAsTouched();
+			return;
+		}
+
+		const user = this._auth.currentUser;
+		if (!user || !user.email) {
+			this.passwordChangeError.set(this.ts.t('settings.passwordAuthRequired'));
+			return;
+		}
+
+		this.passwordChangeLoading.set(true);
+		try {
+			const { currentPassword, newPassword } = this.changePasswordForm.getRawValue();
+			const cred = EmailAuthProvider.credential(user.email, currentPassword);
+			await reauthenticateWithCredential(user, cred);
+			await updatePassword(user, newPassword);
+			this.changePasswordForm.reset();
+			this.passwordChangeSuccess.set(this.ts.t('settings.passwordChangeSuccess'));
+		} catch (err: unknown) {
+			const code = (err as { code?: string })?.code ?? '';
+			if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+				this.passwordChangeError.set(this.ts.t('settings.passwordWrongCurrent'));
+			} else if (code === 'auth/weak-password') {
+				this.passwordChangeError.set(this.ts.t('settings.passwordWeak'));
+			} else {
+				this.passwordChangeError.set(this.ts.t('settings.passwordChangeError'));
+			}
+		} finally {
+			this.passwordChangeLoading.set(false);
+		}
+	}
+
+	private _updateSettings(updater: (prev: AnglerSettings) => AnglerSettings): void {
+		const next = updater(this.anglerSettings());
+		this.anglerSettings.set(next);
+		this._saveLocalSettings(next);
+		const user = this._auth.currentUser;
+		if (user && next.autoSync) {
+			void this._syncSettingsToFirestore(user.uid, next);
+		}
+	}
+
+	private _defaultSettings(): AnglerSettings {
+		return {
+			lengthUnit: 'cm',
+			weightUnit: 'kg',
+			notifications: {
+				catchUpdates: true,
+				tournamentReminders: true,
+				refereeAlerts: true,
+			},
+			autoSync: true,
+			lastSyncedAt: null,
+		};
+	}
+
+	private _loadLocalSettings(): AnglerSettings {
+		const defaults = this._defaultSettings();
+		if (!this._isBrowser) return defaults;
+		try {
+			const raw = localStorage.getItem(this._settingsStorageKey);
+			if (!raw) return defaults;
+			const parsed = JSON.parse(raw) as Partial<AnglerSettings>;
+			return {
+				lengthUnit: parsed.lengthUnit === 'in' ? 'in' : 'cm',
+				weightUnit: parsed.weightUnit === 'lb' ? 'lb' : 'kg',
+				notifications: {
+					catchUpdates: parsed.notifications?.catchUpdates ?? defaults.notifications.catchUpdates,
+					tournamentReminders:
+						parsed.notifications?.tournamentReminders ?? defaults.notifications.tournamentReminders,
+					refereeAlerts: parsed.notifications?.refereeAlerts ?? defaults.notifications.refereeAlerts,
+				},
+				autoSync: parsed.autoSync ?? defaults.autoSync,
+				lastSyncedAt: typeof parsed.lastSyncedAt === 'string' ? parsed.lastSyncedAt : null,
+			};
+		} catch {
+			return defaults;
+		}
+	}
+
+	private _saveLocalSettings(settings: AnglerSettings): void {
+		if (!this._isBrowser) return;
+		try {
+			localStorage.setItem(this._settingsStorageKey, JSON.stringify(settings));
+		} catch {
+			// Ignore storage quota errors
+		}
+	}
+
+	private async _syncSettingsToFirestore(uid: string, settings: AnglerSettings): Promise<void> {
+		const userRef = doc(this._firestore, 'users', uid);
+		await setDoc(
+			userRef,
+			{
+				preferences: settings,
+				updatedAt: serverTimestamp(),
+			},
+			{ merge: true },
+		);
+	}
+
+	private async _loadFirestoreSettings(uid: string): Promise<void> {
+		try {
+			const userRef = doc(this._firestore, 'users', uid);
+			const snap = await getDoc(userRef);
+			const data = snap.data() as { preferences?: Partial<AnglerSettings> } | undefined;
+			if (!data?.preferences) return;
+			const prefs = data.preferences;
+			const current = this.anglerSettings();
+			const merged: AnglerSettings = {
+				lengthUnit: prefs.lengthUnit === 'in' ? 'in' : prefs.lengthUnit === 'cm' ? 'cm' : current.lengthUnit,
+				weightUnit: prefs.weightUnit === 'lb' ? 'lb' : prefs.weightUnit === 'kg' ? 'kg' : current.weightUnit,
+				notifications: {
+					catchUpdates: prefs.notifications?.catchUpdates ?? current.notifications.catchUpdates,
+					tournamentReminders:
+						prefs.notifications?.tournamentReminders ?? current.notifications.tournamentReminders,
+					refereeAlerts: prefs.notifications?.refereeAlerts ?? current.notifications.refereeAlerts,
+				},
+				autoSync: prefs.autoSync ?? current.autoSync,
+				lastSyncedAt: typeof prefs.lastSyncedAt === 'string' ? prefs.lastSyncedAt : current.lastSyncedAt,
+			};
+			this.anglerSettings.set(merged);
+			this._saveLocalSettings(merged);
+		} catch {
+			// Offline or permission fallback: keep local settings
 		}
 	}
 }
