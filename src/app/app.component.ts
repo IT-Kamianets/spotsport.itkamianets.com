@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, effect, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { ScrollService } from './services/scroll.service';
@@ -20,7 +20,9 @@ import { BottomNavComponent } from './layouts/bottom-nav/bottom-nav.component';
 			<main class="flex-1">
 				<router-outlet />
 			</main>
-			<app-footer />
+			@if (isHomeRoute()) {
+				<app-footer />
+			}
 			<app-bottom-nav />
 		</div>
 	`,
@@ -33,13 +35,16 @@ export class App {
 	private readonly _router = inject(Router);
 	private readonly _scrollService = inject(ScrollService);
 
+	protected readonly isHomeRoute = signal<boolean>(this._checkIsHomeRoute(this._router.url));
+
 	constructor() {
 		this._themeService.init();
 		this._canonicalService.initialize();
 
 		this._router.events
 			.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-			.subscribe(() => {
+			.subscribe((event) => {
+				this.isHomeRoute.set(this._checkIsHomeRoute(event.urlAfterRedirects));
 				this._scrollService.scrollToTop();
 			});
 
@@ -52,5 +57,10 @@ export class App {
 				this._document.documentElement.lang = htmlLang;
 			}
 		});
+	}
+
+	private _checkIsHomeRoute(url: string): boolean {
+		const path = url.split('?')[0].split('#')[0];
+		return path === '' || path === '/' || path === '/home';
 	}
 }
